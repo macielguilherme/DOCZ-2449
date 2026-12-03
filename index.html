@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SOSDOCS - Guarda, Gestão e Tecnologia</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; background: #fff; }
+    body { font-family: Arial, Helvetica, sans-serif; color: #171717; -webkit-font-smoothing: antialiased; }
+    .topbar {
+      height: 70px; width: 100%; display: flex; align-items: center; justify-content: center;
+      position: relative; padding: 0 48px; border-bottom: 1px solid #e8e8e8; background: #fff;
+    }
+    .menu-icon { position: absolute; left: 22px; top: 28px; width: 13px; height: 13px; display: flex; flex-direction: column; justify-content: space-between; }
+    .menu-icon span { display: block; height: 2px; width: 12px; background: #222; border-radius: 1px; }
+    .brand { text-align: center; font-size: 18px; line-height: 23px; font-weight: 700; letter-spacing: -.25px; text-transform: uppercase; }
+    main { width: 100%; padding: 22px 16px 40px; }
+    h1 { margin: 0; text-align: center; font-size: 18px; line-height: 23px; font-weight: 700; }
+    .separator { width: min(286px, 86%); height: 24px; margin: 17px auto; display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+    .separator::before, .separator::after { content: ""; height: 1px; background: #dedede; flex: 1; }
+    .separator-icon { width: 20px; height: 18px; display: flex; flex-direction: column; justify-content: space-between; padding: 1px 0; }
+    .separator-icon span { height: 3px; width: 19px; background: #777; border-radius: 1px; }
+    .actions { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%; }
+    .action {
+      width: 200px; min-height: 44px; padding: 10px 12px; border: 0; border-radius: 0; background: #3486b5;
+      color: #f4f8fa; font-family: inherit; font-size: 12px; line-height: 22px; font-weight: 700;
+      letter-spacing: .15px; text-align: center; display: flex; align-items: center; justify-content: center;
+      cursor: pointer; box-shadow: none;
+    }
+    .action.tall { min-height: 72px; }
+    .action:focus-visible, .tool-button:focus-visible { outline: 2px solid #174f70; outline-offset: 2px; }
+    .screen { display: none; }
+    .screen.active { display: block; }
+
+    /* Visualizador da câmera real */
+    #camera-screen { position: fixed; inset: 0; z-index: 20; background: #111; display: none; overflow: hidden; }
+    #camera-screen.active { display: block; }
+    #camera-video { width: 100%; height: 100%; object-fit: cover; display: block; background: #111; }
+    #frozen-frame { display: none; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    #frozen-frame.visible { display: block; }
+    .camera-shade { position: absolute; inset: 0; pointer-events: none; background: rgba(0,0,0,.08); }
+    .camera-top-controls { position: absolute; top: 4px; left: 4px; right: 4px; display: flex; justify-content: space-between; align-items: flex-start; }
+    .camera-control { width: 32px; height: 27px; border: 0; padding: 0; background: rgba(245,245,245,.9); color: #333; font-size: 20px; line-height: 27px; text-align: center; cursor: pointer; }
+    .camera-control:disabled { opacity: .45; }
+    .focus-frame { position: absolute; left: 21.5%; top: 16.5%; width: 56.5%; height: 54%; background: rgba(235,235,220,.28); border: 1px solid rgba(255,255,255,.2); pointer-events: none; }
+    .focus-frame::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(190,35,35,.8); }
+    .camera-message { position: absolute; left: 12px; right: 12px; bottom: 62px; color: white; text-align: center; font-size: 13px; text-shadow: 0 1px 3px #000; }
+    .usb-hint { position: absolute; left: 12px; right: 12px; bottom: 42px; color: rgba(255,255,255,.78); text-align: center; font-size: 11px; text-shadow: 0 1px 3px #000; pointer-events: none; }
+    .scan-result { display: none; position: absolute; left: 10px; right: 10px; bottom: 18px; padding: 14px 16px 16px; background: rgba(0,0,0,.82); color: #fff; border: 1px solid rgba(255,255,255,.35); border-radius: 8px; overflow-wrap: anywhere; text-align: center; text-shadow: 0 1px 3px #000; z-index: 5; }
+    .scan-result.visible { display: block; }
+    .scan-result strong { display: block; margin: 0 0 8px; color: #d8d8d8; font-size: 13px; line-height: 18px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; }
+    .scan-result .decoded-value { display: block; color: #fff; font-size: clamp(23px, 6vw, 36px); line-height: 1.22; font-weight: 800; letter-spacing: .4px; word-break: break-word; }
+    .camera-close { position: absolute; left: 12px; bottom: 14px; border: 0; border-radius: 4px; padding: 8px 12px; color: #fff; background: rgba(0,0,0,.55); cursor: pointer; }
+    @media (orientation: landscape) { #camera-screen { border-radius: 0 0 12px 12px; } }
+
+    /* Tela Fotolabel / FotoDoc */
+    .workflow { padding: 22px 8px 0; }
+    .workflow h1 { white-space: nowrap; font-size: 18px; line-height: 24px; }
+    .tool-row { display: flex; justify-content: center; align-items: stretch; gap: 5px; margin: 34px auto 0; }
+    .tool-row.secondary { margin-top: 16px; gap: 5px; }
+    .tool-button {
+      height: 51px; min-width: 101px; padding: 0 13px; border: 0; border-radius: 0;
+      color: #fff; font: 700 14px Arial, Helvetica, sans-serif; letter-spacing: .2px;
+      display: flex; align-items: center; justify-content: center; gap: 12px; cursor: pointer;
+      box-shadow: inset 0 -5px rgba(0,0,0,.13);
+    }
+    .tool-button.green { background: #27ad68; }
+    .tool-button.blue { background: #328bb8; min-width: 108px; }
+    .tool-button.gray { background: #879293; min-width: 148px; }
+    .tool-button.usb-active { background: #176b43; box-shadow: inset 0 -5px rgba(0,0,0,.2), 0 0 0 2px rgba(39,173,104,.2); }
+    .instructions .step-complete { color: #328bb8; font-weight: 700; }
+    .instructions .step-current { color: #328bb8; font-weight: 700; }
+    .instructions .step-locked { color: #777; }
+    .box-card { display: none; margin: 18px auto 0; width: 100%; max-width: 394px; color: #555; }
+    .box-card.visible { display: block; }
+    .box-card-title { margin: 0 0 10px; font-size: 14px; line-height: 20px; font-weight: 700; overflow-wrap: anywhere; }
+    .box-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; color: #555; }
+    .box-table col:nth-child(1) { width: 15%; }
+    .box-table col:nth-child(2) { width: 55%; }
+    .box-table col:nth-child(3) { width: 30%; }
+    .box-table th, .box-table td { height: 36px; padding: 8px 5px; text-align: center; border: 1px solid #d2d2d2; }
+    .box-table th { height: 72px; background: #f7f7f7; font-weight: 700; }
+    .box-table td { overflow-wrap: anywhere; }
+    .document-thumb { width: 48px; height: 48px; object-fit: cover; display: inline-block; vertical-align: middle; }
+    .camera-capture { display: none; position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 8; border: 0; border-radius: 24px; padding: 13px 24px; background: #27ad68; color: #fff; font-weight: 700; font-size: 15px; }
+    .camera-capture.visible { display: block; }
+    .photo-choice { display: none; position: absolute; left: 12px; right: 12px; bottom: 18px; z-index: 10; padding: 16px; background: rgba(0,0,0,.88); color: #fff; text-align: center; border-radius: 8px; }
+    .photo-choice.visible { display: block; }
+    .photo-choice p { margin: 0 0 14px; font-size: 15px; line-height: 21px; }
+    .photo-choice-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; }
+    .photo-choice button { min-height: 42px; border: 0; padding: 10px 14px; color: #fff; font-weight: 700; border-radius: 4px; cursor: pointer; }
+    #continue-photos { background: #27ad68; }
+    #finish-document { background: #328bb8; }
+    .tool-icon { font-size: 16px; line-height: 1; }
+    .instructions {
+      margin: 48px auto 0; padding: 0 0 8px; max-width: 100%; border-bottom: 1px solid #dedede;
+      text-align: center; color: #777; font-size: 16px; line-height: 34px; font-weight: 400;
+    }
+    footer {
+      border-top: 1px solid #e5e5e5; margin: 72px -16px 0; padding: 26px 10px 20px;
+      text-align: center; color: #666; font-size: 14px; line-height: 24px;
+    }
+    @media (max-width: 390px) {
+      .brand { font-size: 17px; }
+      .workflow h1 { font-size: 17px; }
+      .tool-button { min-width: 0; padding: 0 10px; gap: 9px; font-size: 13px; }
+      .tool-button.blue { min-width: 108px; }
+      .tool-button.gray { min-width: 148px; }
+    }
+    @media (max-width: 340px) {
+      .brand { font-size: 15px; }
+      .workflow h1 { white-space: normal; }
+      .tool-button { padding: 0 7px; gap: 6px; font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="menu-icon" aria-hidden="true"><span></span><span></span><span></span></div>
+    <div class="brand">SOSDOCS - GUARDA, GESTÃO E<br>TECNOLOGIA</div>
+  </header>
+
+  <main>
+    <section id="home" class="screen active">
+      <h1>Escolha uma opção para continuar</h1>
+      <div class="separator" aria-hidden="true"><div class="separator-icon"><span></span><span></span><span></span></div></div>
+      <section class="actions" aria-label="Opções">
+        <button class="action">Arquivar Caixa</button>
+        <button class="action">Importar Legado</button>
+        <button class="action">Arquivar Documento</button>
+        <button class="action">Auditoria de O.S</button>
+        <button class="action tall">Fotolabel do Espelho da<br>Caixa</button>
+        <button class="action tall">Fotolabel com Indexação<br>Automática</button>
+        <button class="action tall" id="open-fotodoc">FotoDoc com Indexação<br>Automática</button>
+        <button class="action">Consultar Objeto</button>
+        <button class="action">Consultar Conteúdo</button>
+      </section>
+    </section>
+
+    <section id="fotodoc" class="screen workflow" aria-label="FotoDoc com Indexação Automática">
+      <h1>FotoDoc com Indexação Automática</h1>
+      <div class="tool-row">
+        <button class="tool-button green" id="scan-button" type="button"><span class="tool-icon">▣</span>Scan</button>
+        <button class="tool-button green"><span class="tool-icon">✎</span>Texto</button>
+        <button class="tool-button green" id="usb-reader-button" type="button"><span class="tool-icon">▥</span>Leitor</button>
+      </div>
+      <div class="tool-row secondary">
+        <button class="tool-button blue" id="send-button" type="button"><span class="tool-icon">↥</span>Enviar</button>
+        <button class="tool-button gray"><span class="tool-icon">▤</span>Novo Palete</button>
+      </div>
+      <div class="instructions">
+        <div id="step-box" class="step-current">1º Informe a Caixa</div>
+        <div id="step-document" class="step-locked">2º Leia a Etiqueta do Documento (DC)</div>
+        <div id="step-photo" class="step-locked">3º Tire Foto do Documento</div>
+      </div>
+      <section class="box-card" id="box-card" aria-live="polite">
+        <h2 class="box-card-title" id="box-card-title"></h2>
+        <table class="box-table" aria-label="Documentos da caixa">
+          <colgroup><col><col><col></colgroup>
+          <thead><tr><th>N</th><th>Documento</th><th>Img</th></tr></thead>
+          <tbody id="box-card-body"></tbody>
+        </table>
+      </section>
+      <footer>
+        <div>GUARDA</div>
+        <div>Andre.reis@sosdocs.com.br</div>
+        <div>(c) Copyright 2025. Todos os Direitos Reservados.</div>
+      </footer>
+    </section>
+  </main>
+
+  <section id="camera-screen" aria-label="Câmera para digitalização">
+    <video id="camera-video" autoplay playsinline muted></video>
+    <img id="frozen-frame" alt="Imagem congelada no momento da leitura" />
+    <div class="camera-shade" aria-hidden="true"></div>
+    <div class="camera-top-controls">
+      <button class="camera-control" id="camera-close-top" type="button" aria-label="Fechar câmera">◉</button>
+      <button class="camera-control" id="camera-flash" type="button" aria-label="Alternar iluminação">♧</button>
+    </div>
+    <div class="focus-frame" aria-hidden="true"></div>
+    <div class="scan-result" id="scan-result" aria-live="polite"></div>
+    <div class="camera-message" id="camera-message">Aponte a câmera para o código de barras ou QR Code</div>
+    <div class="usb-hint" id="usb-hint">Leitura pela câmera ativa</div>
+    <button class="camera-capture" id="camera-capture" type="button">Tirar foto</button>
+    <div class="photo-choice" id="photo-choice" role="dialog" aria-live="polite" aria-label="Foto capturada">
+      <p>Foto adicionada. Deseja continuar fotografando este documento?</p>
+      <div class="photo-choice-actions">
+        <button id="continue-photos" type="button">Continuar tirando fotos</button>
+        <button id="finish-document" type="button">Encerrar documento</button>
+      </div>
+    </div>
+    <button class="camera-close" id="camera-close" type="button">Fechar câmera</button>
+  </section>
+
+  <script>
+    const home = document.getElementById('home');
+    const fotodoc = document.getElementById('fotodoc');
+    const cameraScreen = document.getElementById('camera-screen');
+    const cameraVideo = document.getElementById('camera-video');
+    const cameraMessage = document.getElementById('camera-message');
+    let cameraStream = null;
+    let zxingReader = null;
+    let scanControls = null;
+    let scanLocked = false;
+    let ocrWorker = null;
+    let ocrTimer = null;
+    let ocrBusy = false;
+    // Leitores USB em modo teclado (USB HID / keyboard wedge) enviam os caracteres
+    // como digitação. O botão Leitor apenas ativa a captura; não abre seletor de dispositivos.
+    let usbScanBuffer = '';
+    let usbScanTimes = [];
+    let usbScanLastKeyAt = 0;
+    let usbScanIdleTimer = null;
+    let usbReaderMode = false;
+    let workflowStage = 'box'; // box -> document -> photo -> complete
+    let scannedBoxCode = '';
+    let scannedDocumentCode = '';
+    let photoDataUrl = '';
+    let documentPhotoCounts = {};
+    let cameraPhotoMode = false;
+
+    function setWorkflowStage(stage) {
+      workflowStage = stage;
+      const steps = {
+        box: ['step-box'],
+        document: ['step-document'],
+        photo: ['step-photo'],
+        complete: []
+      };
+      ['step-box', 'step-document', 'step-photo'].forEach(id => {
+        const el = document.getElementById(id);
+        el.classList.remove('step-current', 'step-complete');
+        el.classList.add('step-locked');
+      });
+      if (stage === 'document') document.getElementById('step-box').classList.add('step-complete');
+      if (stage === 'photo' || stage === 'complete') {
+        document.getElementById('step-box').classList.add('step-complete');
+        document.getElementById('step-document').classList.add('step-complete');
+      }
+      const current = steps[stage] && steps[stage][0];
+      if (current) {
+        const el = document.getElementById(current);
+        el.classList.remove('step-locked');
+        el.classList.add('step-current');
+      }
+      if (stage === 'complete') document.getElementById('step-photo').classList.add('step-complete');
+      const readerButton = document.getElementById('usb-reader-button');
+      readerButton.disabled = stage === 'photo' || stage === 'complete';
+      readerButton.style.opacity = readerButton.disabled ? '.45' : '1';
+      readerButton.title = stage === 'photo' || stage === 'complete' ? 'Leituras concluídas para esta caixa' : 'Ler código USB';
+    }
+
+    function resetUsbScanBuffer() {
+      usbScanBuffer = '';
+      usbScanTimes = [];
+      usbScanLastKeyAt = 0;
+      if (usbScanIdleTimer) clearTimeout(usbScanIdleTimer);
+      usbScanIdleTimer = null;
+    }
+
+    function finishUsbScan() {
+      if (!usbReaderMode) {
+        resetUsbScanBuffer();
+        return;
+      }
+      const value = usbScanBuffer.trim();
+      const times = usbScanTimes.slice();
+      resetUsbScanBuffer();
+      const intervals = times.slice(1).map((time, index) => time - times[index]);
+      const averageInterval = intervals.length
+        ? intervals.reduce((sum, interval) => sum + interval, 0) / intervals.length
+        : Infinity;
+      // Scanners keyboard-wedge enviam os caracteres em sequência rápida.
+      if (value.length >= 3 && (intervals.length === 0 || averageInterval <= 100)) {
+        showUsbAlert(value);
+      }
+    }
+
+    function showUsbAlert(value) {
+      usbReaderMode = false;
+      const button = document.getElementById('usb-reader-button');
+      button.classList.remove('usb-active');
+      button.innerHTML = '<span class="tool-icon">▥</span>Leitor';
+      const currentStage = workflowStage;
+      const label = currentStage === 'box' ? 'Código da caixa lido:' : 'Etiqueta do documento lida:';
+      window.alert(label + '\n\n' + value);
+      if (currentStage === 'box') {
+        scannedBoxCode = value;
+        showBoxCard(value);
+        setWorkflowStage('document');
+      } else if (currentStage === 'document') {
+        scannedDocumentCode = value;
+        setWorkflowStage('photo');
+        // Depois que o usuário confirma o alerta nativo, abre imediatamente
+        // a câmera traseira no modo de fotografia do documento.
+        openCamera(true);
+      }
+      resetUsbScanBuffer();
+    }
+
+    function showBoxCard(scannedValue) {
+      const card = document.getElementById('box-card');
+      const title = document.getElementById('box-card-title');
+      const body = document.getElementById('box-card-body');
+      title.textContent = 'CAIXA 20KG : ' + scannedValue;
+      body.replaceChildren();
+      card.classList.add('visible');
+    }
+
+    function addDocumentPhoto(photoUrl) {
+      const body = document.getElementById('box-card-body');
+      // Guarda a foto capturada no fluxo atual, mas no resumo do card exibe
+      // somente a quantidade de páginas/fotos, nunca a miniatura da imagem.
+      documentPhotoCounts[scannedDocumentCode] = (documentPhotoCounts[scannedDocumentCode] || 0) + 1;
+      let row = Array.from(body.rows).find(item => item.dataset.documentCode === scannedDocumentCode);
+      if (!row) {
+        row = document.createElement('tr');
+        row.dataset.documentCode = scannedDocumentCode;
+        const numberCell = document.createElement('td');
+        numberCell.textContent = String(body.rows.length + 1);
+        const codeCell = document.createElement('td');
+        codeCell.textContent = scannedDocumentCode;
+        const quantityCell = document.createElement('td');
+        quantityCell.className = 'document-photo-quantity';
+        row.append(numberCell, codeCell, quantityCell);
+        body.appendChild(row);
+      }
+      row.querySelector('.document-photo-quantity').textContent = String(documentPhotoCounts[scannedDocumentCode]);
+      // Mantém as imagens capturadas em memória para o fluxo de digitalização,
+      // sem renderizá-las no card de resumo.
+      if (!row._capturedPhotos) row._capturedPhotos = [];
+      row._capturedPhotos.push(photoUrl);
+    }
+
+    function showPhotoChoice() {
+      document.getElementById('camera-capture').classList.remove('visible');
+      document.getElementById('photo-choice').classList.add('visible');
+      cameraMessage.style.display = 'none';
+    }
+
+    function continueDocumentPhotos() {
+      document.getElementById('photo-choice').classList.remove('visible');
+      document.getElementById('camera-capture').classList.add('visible');
+      cameraMessage.style.display = 'block';
+      cameraMessage.textContent = 'Continue fotografando o documento ' + scannedDocumentCode;
+    }
+
+    function finishDocumentPhotos() {
+      document.getElementById('photo-choice').classList.remove('visible');
+      closeCamera();
+      // Ao encerrar as páginas deste documento, libera a leitura do próximo DC.
+      setWorkflowStage('document');
+      scannedDocumentCode = '';
+    }
+
+    document.getElementById('usb-reader-button').addEventListener('click', () => {
+      resetUsbScanBuffer();
+      usbReaderMode = true;
+      const button = document.getElementById('usb-reader-button');
+      button.classList.add('usb-active');
+      button.innerHTML = '<span class="tool-icon">▥</span>Aguardando';
+      // Mantém a página pronta para receber a sequência enviada pelo leitor USB.
+      window.focus();
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (!usbReaderMode || cameraScreen.classList.contains('active')) return;
+      if (event.ctrlKey || event.altKey || event.metaKey) return;
+      const now = performance.now();
+
+      if (event.key === 'Enter' || event.key === 'Tab') {
+        if (usbScanBuffer.length >= 3) {
+          event.preventDefault();
+          finishUsbScan();
+        }
+        return;
+      }
+      if (event.key.length !== 1) return;
+      if (usbScanLastKeyAt && now - usbScanLastKeyAt > 250) resetUsbScanBuffer();
+      usbScanBuffer += event.key;
+      usbScanTimes.push(now);
+      usbScanLastKeyAt = now;
+      if (usbScanIdleTimer) clearTimeout(usbScanIdleTimer);
+      // Compatível com leitores que não enviam Enter ao final da leitura.
+      usbScanIdleTimer = setTimeout(finishUsbScan, 300);
+    }, true);
+
+    function freezeCameraFrame() {
+      // Guarda o último quadro real antes de encerrar a câmera.
+      try {
+        if (cameraVideo.videoWidth && cameraVideo.videoHeight) {
+          const canvas = document.createElement('canvas');
+          canvas.width = cameraVideo.videoWidth;
+          canvas.height = cameraVideo.videoHeight;
+          canvas.getContext('2d').drawImage(cameraVideo, 0, 0, canvas.width, canvas.height);
+          const frozen = document.getElementById('frozen-frame');
+          frozen.src = canvas.toDataURL('image/jpeg', 0.88);
+          frozen.classList.add('visible');
+        }
+      } catch (error) {
+        console.warn('Não foi possível congelar o quadro da câmera:', error);
+      }
+      // Desliga a câmera de verdade após capturar o quadro.
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(track => track.stop());
+        cameraStream = null;
+      }
+      cameraVideo.pause();
+      cameraVideo.srcObject = null;
+    }
+
+    function showScanResult(format, value) {
+      if (scanLocked) return;
+      const decoded = String(value || '').trim();
+      if (!decoded) return;
+      scanLocked = true;
+      freezeCameraFrame();
+      if (scanControls && scanControls.stop) scanControls.stop();
+      scanControls = null;
+      stopTextRecognition();
+
+      const resultBox = document.getElementById('scan-result');
+      const safeFormat = format ? String(format).replaceAll('_', ' ') : 'TEXTO IDENTIFICADO';
+      resultBox.innerHTML = '<strong></strong><span class="decoded-value"></span>';
+      resultBox.querySelector('strong').textContent = safeFormat === 'TEXTO' ? 'Texto reconhecido pela câmera' : 'Código lido · ' + safeFormat;
+      // Mostra exatamente o conteúdo decodificado, sem inventar ou completar caracteres.
+      resultBox.querySelector('.decoded-value').textContent = decoded;
+      resultBox.classList.add('visible');
+      cameraMessage.style.display = 'none';
+      document.getElementById('camera-close').textContent = 'Concluir';
+    }
+
+    function loadZXing() {
+      return new Promise((resolve, reject) => {
+        if (window.ZXingBrowser && window.ZXing) return resolve();
+        const library = document.createElement('script');
+        library.src = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
+        library.onload = () => {
+          const browser = document.createElement('script');
+          browser.src = 'https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/umd/zxing-browser.min.js';
+          browser.onload = resolve;
+          browser.onerror = () => reject(new Error('Não foi possível carregar o mecanismo de leitura 2D. Verifique sua conexão.'));
+          document.head.appendChild(browser);
+        };
+        library.onerror = () => reject(new Error('Não foi possível carregar o mecanismo de leitura 2D. Verifique sua conexão.'));
+        document.head.appendChild(library);
+      });
+    }
+
+    async function startBarcodeReader() {
+      cameraMessage.textContent = 'Preparando leitor de código de barras 2D…';
+      try {
+        await loadZXing();
+        const hints = new Map();
+        hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
+          ZXing.BarcodeFormat.DATA_MATRIX,
+          ZXing.BarcodeFormat.QR_CODE,
+          ZXing.BarcodeFormat.AZTEC,
+          ZXing.BarcodeFormat.PDF_417,
+          ZXing.BarcodeFormat.CODE_128,
+          ZXing.BarcodeFormat.CODE_39,
+          ZXing.BarcodeFormat.CODE_93,
+          ZXing.BarcodeFormat.CODABAR,
+          ZXing.BarcodeFormat.EAN_8,
+          ZXing.BarcodeFormat.EAN_13,
+          ZXing.BarcodeFormat.UPC_A,
+          ZXing.BarcodeFormat.UPC_E,
+          ZXing.BarcodeFormat.ITF
+        ]);
+        zxingReader = new ZXingBrowser.BrowserMultiFormatReader(hints);
+        scanControls = await zxingReader.decodeFromVideoElement(cameraVideo, (result, error) => {
+          if (result) showScanResult(result.getBarcodeFormat(), result.getText());
+        });
+        cameraMessage.textContent = 'Aponte a câmera para o código de barras ou QR Code';
+        startTextRecognition();
+      } catch (error) {
+        cameraMessage.textContent = error.message || 'Não foi possível iniciar a leitura do código 2D.';
+      }
+    }
+
+    async function startTextRecognition() {
+      try {
+        if (!window.Tesseract) {
+          await new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+            script.onload = resolve;
+            script.onerror = () => reject(new Error('Biblioteca de leitura de texto indisponível.'));
+            document.head.appendChild(script);
+          });
+        }
+        if (!cameraScreen.classList.contains('active') || scanLocked) return;
+        ocrWorker = await Tesseract.createWorker('por+eng');
+        ocrTimer = setInterval(async () => {
+          if (ocrBusy || scanLocked || !cameraScreen.classList.contains('active') || cameraVideo.readyState < 2) return;
+          ocrBusy = true;
+          try {
+            const canvas = document.createElement('canvas');
+            const vw = cameraVideo.videoWidth, vh = cameraVideo.videoHeight;
+            // Prioriza a área central indicada pelo retângulo de enquadramento.
+            const sx = Math.round(vw * 0.215), sy = Math.round(vh * 0.165);
+            const sw = Math.round(vw * 0.565), sh = Math.round(vh * 0.54);
+            canvas.width = sw * 2; canvas.height = sh * 2;
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            ctx.drawImage(cameraVideo, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+            const { data } = await ocrWorker.recognize(canvas);
+            const text = (data.text || '').replace(/\s+/g, ' ').trim();
+            // Evita mostrar leituras muito curtas ou com confiança baixa.
+            if (data.confidence >= 48 && text.replace(/[^\p{L}\p{N}]/gu, '').length >= 4) {
+              showScanResult('TEXTO', text);
+            }
+          } catch (_) {
+            // A leitura continua tentando enquanto a câmera estiver aberta.
+          } finally { ocrBusy = false; }
+        }, 1800);
+      } catch (error) {
+        cameraMessage.textContent = 'Leitor de código ativo. OCR indisponível: ' + (error.message || 'erro ao carregar');
+      }
+    }
+
+    function stopTextRecognition() {
+      if (ocrTimer) clearInterval(ocrTimer);
+      ocrTimer = null;
+      if (ocrWorker) {
+        const worker = ocrWorker;
+        ocrWorker = null;
+        worker.terminate().catch(() => {});
+      }
+      ocrBusy = false;
+    }
+
+    async function openCamera(photoMode = false) {
+      usbReaderMode = false;
+      resetUsbScanBuffer();
+      const usbButton = document.getElementById('usb-reader-button');
+      usbButton.classList.remove('usb-active');
+      usbButton.innerHTML = '<span class="tool-icon">▥</span>Leitor';
+      cameraPhotoMode = photoMode;
+      cameraScreen.classList.add('active');
+      scanLocked = false;
+      document.getElementById('camera-capture').classList.toggle('visible', photoMode);
+      document.getElementById('photo-choice').classList.remove('visible');
+      document.getElementById('scan-result').classList.remove('visible');
+      const frozenFrame = document.getElementById('frozen-frame');
+      frozenFrame.classList.remove('visible');
+      frozenFrame.removeAttribute('src');
+      document.getElementById('camera-close').textContent = 'Fechar câmera';
+      cameraVideo.pause();
+      stopTextRecognition();
+      cameraMessage.style.display = 'block';
+      cameraMessage.textContent = ''; 
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error('A câmera precisa ser acessada por HTTPS ou localhost em um navegador compatível.');
+        }
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }
+        });
+        cameraVideo.srcObject = cameraStream;
+        await cameraVideo.play();
+        if (photoMode) {
+          cameraMessage.textContent = 'Enquadre o documento e toque em Tirar foto';
+        } else {
+          await startBarcodeReader();
+        }
+      } catch (error) {
+        cameraMessage.textContent = error.name === 'NotAllowedError'
+          ? 'Permita o acesso à câmera nas configurações do navegador.'
+          : (error.message || 'Não foi possível iniciar a câmera.');
+      }
+    }
+
+    function closeCamera() {
+      if (scanControls && scanControls.stop) scanControls.stop();
+      scanControls = null;
+      stopTextRecognition();
+      if (zxingReader && zxingReader.reset) zxingReader.reset();
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(track => track.stop());
+        cameraStream = null;
+      }
+      cameraVideo.pause();
+      cameraVideo.srcObject = null;
+      document.getElementById('frozen-frame').classList.remove('visible');
+      document.getElementById('frozen-frame').removeAttribute('src');
+      document.getElementById('scan-result').classList.remove('visible');
+      document.getElementById('camera-capture').classList.remove('visible');
+      document.getElementById('photo-choice').classList.remove('visible');
+      cameraPhotoMode = false;
+      scanLocked = false;
+      cameraMessage.style.display = 'block';
+      cameraScreen.classList.remove('active');
+      usbReaderMode = false;
+      resetUsbScanBuffer();
+    }
+
+    function resetPhotoDocWorkflow() {
+      // Encerra qualquer captura e desativa a leitura USB em andamento.
+      closeCamera();
+      usbReaderMode = false;
+      resetUsbScanBuffer();
+      const usbButton = document.getElementById('usb-reader-button');
+      usbButton.classList.remove('usb-active');
+      usbButton.innerHTML = '<span class="tool-icon">▥</span>Leitor';
+      usbButton.disabled = false;
+      usbButton.style.opacity = '1';
+      usbButton.title = 'Ler código USB';
+
+      // Limpa os dados da caixa, documentos, contagem de fotos e card.
+      scannedBoxCode = '';
+      scannedDocumentCode = '';
+      photoDataUrl = '';
+      documentPhotoCounts = {};
+      document.getElementById('box-card').classList.remove('visible');
+      document.getElementById('box-card-title').textContent = '';
+      document.getElementById('box-card-body').replaceChildren();
+      document.getElementById('photo-choice').classList.remove('visible');
+      document.getElementById('camera-capture').classList.remove('visible');
+      document.getElementById('scan-result').classList.remove('visible');
+      document.getElementById('frozen-frame').classList.remove('visible');
+      document.getElementById('frozen-frame').removeAttribute('src');
+      setWorkflowStage('box');
+    }
+
+    document.getElementById('send-button').addEventListener('click', () => {
+      window.alert('Envio concluido com sucesso. Status da etapa documental atualizado para validar');
+      // Depois da confirmação do alerta, deixa o FotoDoc pronto para uma nova caixa.
+      resetPhotoDocWorkflow();
+    });
+
+    document.getElementById('scan-button').addEventListener('click', () => {
+      if (workflowStage === 'photo') openCamera(true);
+      else openCamera(false);
+    });
+    document.getElementById('camera-capture').addEventListener('click', () => {
+      if (!cameraPhotoMode || !cameraStream || !cameraVideo.videoWidth) return;
+      const canvas = document.createElement('canvas');
+      canvas.width = cameraVideo.videoWidth;
+      canvas.height = cameraVideo.videoHeight;
+      canvas.getContext('2d').drawImage(cameraVideo, 0, 0, canvas.width, canvas.height);
+      photoDataUrl = canvas.toDataURL('image/jpeg', 0.9);
+      addDocumentPhoto(photoDataUrl);
+      showPhotoChoice();
+    });
+    document.getElementById('continue-photos').addEventListener('click', continueDocumentPhotos);
+    document.getElementById('finish-document').addEventListener('click', finishDocumentPhotos);
+    document.getElementById('camera-close').addEventListener('click', closeCamera);
+    document.getElementById('camera-close-top').addEventListener('click', closeCamera);
+    document.getElementById('camera-flash').addEventListener('click', async () => {
+      const track = cameraStream && cameraStream.getVideoTracks()[0];
+      if (!track) return;
+      const capabilities = track.getCapabilities ? track.getCapabilities() : {};
+      if (!capabilities.torch) {
+        cameraMessage.textContent = 'Iluminação auxiliar não disponível neste dispositivo.';
+        return;
+      }
+      const enabled = !track.getSettings().torch;
+      try {
+        await track.applyConstraints({ advanced: [{ torch: enabled }] });
+        cameraMessage.textContent = enabled ? 'Iluminação ativada' : 'Iluminação desativada';
+      } catch (_) {
+        cameraMessage.textContent = 'Não foi possível alternar a iluminação.';
+      }
+    });
+    document.getElementById('open-fotodoc').addEventListener('click', () => {
+      home.classList.remove('active');
+      fotodoc.classList.add('active');
+      scannedBoxCode = '';
+      scannedDocumentCode = '';
+      photoDataUrl = '';
+      documentPhotoCounts = {};
+      document.getElementById('box-card').classList.remove('visible');
+      document.getElementById('box-card-title').textContent = '';
+      document.getElementById('box-card-body').replaceChildren();
+      setWorkflowStage('box');
+      window.scrollTo(0, 0);
+      history.pushState({ screen: 'fotodoc' }, '', '#fotodoc');
+    });
+    window.addEventListener('popstate', () => {
+      closeCamera();
+      const showFotodoc = location.hash === '#fotodoc';
+      fotodoc.classList.toggle('active', showFotodoc);
+      home.classList.toggle('active', !showFotodoc);
+      window.scrollTo(0, 0);
+    });
+  </script>
+</body>
+</html>

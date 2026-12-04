@@ -83,15 +83,11 @@
     .box-table th { height: 72px; background: #f7f7f7; font-weight: 700; }
     .box-table td { overflow-wrap: anywhere; }
     .document-thumb { width: 48px; height: 48px; object-fit: cover; display: inline-block; vertical-align: middle; }
-    .camera-capture { display: none; position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 8; border: 0; border-radius: 24px; padding: 13px 24px; background: #27ad68; color: #fff; font-weight: 700; font-size: 15px; }
-    .camera-capture.visible { display: block; }
-    .photo-choice { display: none; position: absolute; left: 12px; right: 12px; bottom: 18px; z-index: 10; padding: 16px; background: rgba(0,0,0,.88); color: #fff; text-align: center; border-radius: 8px; }
-    .photo-choice.visible { display: block; }
-    .photo-choice p { margin: 0 0 14px; font-size: 15px; line-height: 21px; }
-    .photo-choice-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; }
-    .photo-choice button { min-height: 42px; border: 0; padding: 10px 14px; color: #fff; font-weight: 700; border-radius: 4px; cursor: pointer; }
-    #continue-photos { background: #27ad68; }
-    #finish-document { background: #328bb8; }
+    .camera-photo-actions { display: none; position: absolute; left: 12px; right: 12px; bottom: 18px; z-index: 10; justify-content: center; gap: 10px; }
+    .camera-photo-actions.visible { display: flex; }
+    .camera-capture, .camera-finish { min-height: 46px; border: 0; border-radius: 24px; padding: 12px 22px; color: #fff; font-weight: 700; font-size: 15px; cursor: pointer; }
+    .camera-capture { background: #27ad68; }
+    .camera-finish { background: #328bb8; }
     .tool-icon { font-size: 16px; line-height: 1; }
     .instructions {
       margin: 48px auto 0; padding: 0 0 8px; max-width: 100%; border-bottom: 1px solid #dedede;
@@ -184,13 +180,9 @@
     <div class="scan-result" id="scan-result" aria-live="polite"></div>
     <div class="camera-message" id="camera-message">Aponte a câmera para o código de barras ou QR Code</div>
     <div class="usb-hint" id="usb-hint">Leitura pela câmera ativa</div>
-    <button class="camera-capture" id="camera-capture" type="button">Tirar foto</button>
-    <div class="photo-choice" id="photo-choice" role="dialog" aria-live="polite" aria-label="Foto capturada">
-      <p>Foto adicionada. Deseja continuar fotografando este documento?</p>
-      <div class="photo-choice-actions">
-        <button id="continue-photos" type="button">Continuar tirando fotos</button>
-        <button id="finish-document" type="button">Encerrar documento</button>
-      </div>
+    <div class="camera-photo-actions" id="camera-photo-actions">
+      <button class="camera-capture" id="camera-capture" type="button">Tirar foto</button>
+      <button class="camera-finish" id="finish-document" type="button">Encerrar</button>
     </div>
     <button class="camera-close" id="camera-close" type="button">Fechar câmera</button>
   </section>
@@ -359,21 +351,7 @@
       row._capturedPhotos.push(photoUrl);
     }
 
-    function showPhotoChoice() {
-      document.getElementById('camera-capture').classList.remove('visible');
-      document.getElementById('photo-choice').classList.add('visible');
-      cameraMessage.style.display = 'none';
-    }
-
-    function continueDocumentPhotos() {
-      document.getElementById('photo-choice').classList.remove('visible');
-      document.getElementById('camera-capture').classList.add('visible');
-      cameraMessage.style.display = 'block';
-      cameraMessage.textContent = 'Continue fotografando o documento ' + scannedDocumentCode;
-    }
-
     function finishDocumentPhotos() {
-      document.getElementById('photo-choice').classList.remove('visible');
       closeCamera();
       // Ao encerrar as páginas deste documento, libera a leitura do próximo DC.
       setWorkflowStage('document');
@@ -566,8 +544,7 @@
       cameraPhotoMode = photoMode;
       cameraScreen.classList.add('active');
       scanLocked = false;
-      document.getElementById('camera-capture').classList.toggle('visible', photoMode);
-      document.getElementById('photo-choice').classList.remove('visible');
+      document.getElementById('camera-photo-actions').classList.toggle('visible', photoMode);
       document.getElementById('scan-result').classList.remove('visible');
       const frozenFrame = document.getElementById('frozen-frame');
       frozenFrame.classList.remove('visible');
@@ -614,8 +591,7 @@
       document.getElementById('frozen-frame').classList.remove('visible');
       document.getElementById('frozen-frame').removeAttribute('src');
       document.getElementById('scan-result').classList.remove('visible');
-      document.getElementById('camera-capture').classList.remove('visible');
-      document.getElementById('photo-choice').classList.remove('visible');
+      document.getElementById('camera-photo-actions').classList.remove('visible');
       cameraPhotoMode = false;
       scanLocked = false;
       cameraMessage.style.display = 'block';
@@ -644,8 +620,7 @@
       document.getElementById('box-card').classList.remove('visible');
       document.getElementById('box-card-title').textContent = '';
       document.getElementById('box-card-body').replaceChildren();
-      document.getElementById('photo-choice').classList.remove('visible');
-      document.getElementById('camera-capture').classList.remove('visible');
+      document.getElementById('camera-photo-actions').classList.remove('visible');
       document.getElementById('scan-result').classList.remove('visible');
       document.getElementById('frozen-frame').classList.remove('visible');
       document.getElementById('frozen-frame').removeAttribute('src');
@@ -670,14 +645,11 @@
       canvas.getContext('2d').drawImage(cameraVideo, 0, 0, canvas.width, canvas.height);
       photoDataUrl = canvas.toDataURL('image/jpeg', 0.9);
       addDocumentPhoto(photoDataUrl);
-      showPhotoChoice();
+      playBeep();
+      cameraMessage.style.display = 'block';
+      cameraMessage.textContent = 'Foto registrada. Continue fotografando ou toque em Encerrar.';
     });
-    document.getElementById('continue-photos').addEventListener('click', () => {
-      continueDocumentPhotos();
-    });
-    document.getElementById('finish-document').addEventListener('click', () => {
-      finishDocumentPhotos();
-    });
+    document.getElementById('finish-document').addEventListener('click', finishDocumentPhotos);
     document.getElementById('camera-close').addEventListener('click', closeCamera);
     document.getElementById('camera-close-top').addEventListener('click', closeCamera);
     document.getElementById('camera-flash').addEventListener('click', async () => {

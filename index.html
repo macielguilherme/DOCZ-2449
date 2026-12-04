@@ -296,7 +296,6 @@
         : Infinity;
       // Scanners keyboard-wedge enviam os caracteres em sequência rápida.
       if (value.length >= 3 && (intervals.length === 0 || averageInterval <= 100)) {
-        playBeep();
         showUsbAlert(value);
       } else if (value) {
         playError();
@@ -310,6 +309,7 @@
       button.innerHTML = '<span class="tool-icon">▥</span>Leitor';
       const currentStage = workflowStage;
       const label = currentStage === 'box' ? 'Código da caixa lido:' : 'Etiqueta do documento lida:';
+      playBeep();
       window.alert(label + '\n\n' + value);
       if (currentStage === 'box') {
         scannedBoxCode = value;
@@ -381,7 +381,6 @@
     }
 
     document.getElementById('usb-reader-button').addEventListener('click', () => {
-      playBeep();
       resetUsbScanBuffer();
       usbReaderMode = true;
       const button = document.getElementById('usb-reader-button');
@@ -442,7 +441,6 @@
       const decoded = String(value || '').trim();
       if (!decoded) return;
       scanLocked = true;
-      playBeep();
       freezeCameraFrame();
       if (scanControls && scanControls.stop) scanControls.stop();
       scanControls = null;
@@ -655,14 +653,12 @@
     }
 
     document.getElementById('send-button').addEventListener('click', () => {
-      playBeep();
       window.alert('Envio concluido com sucesso. Status da etapa documental atualizado para validar');
       // Depois da confirmação do alerta, deixa o FotoDoc pronto para uma nova caixa.
       resetPhotoDocWorkflow();
     });
 
     document.getElementById('scan-button').addEventListener('click', () => {
-      playBeep();
       if (workflowStage === 'photo') openCamera(true);
       else openCamera(false);
     });
@@ -677,11 +673,9 @@
       showPhotoChoice();
     });
     document.getElementById('continue-photos').addEventListener('click', () => {
-      playBeep();
       continueDocumentPhotos();
     });
     document.getElementById('finish-document').addEventListener('click', () => {
-      playBeep();
       finishDocumentPhotos();
     });
     document.getElementById('camera-close').addEventListener('click', closeCamera);
@@ -705,7 +699,6 @@
       }
     });
     document.getElementById('open-fotodoc').addEventListener('click', () => {
-      playBeep();
       home.classList.remove('active');
       fotodoc.classList.add('active');
       scannedBoxCode = '';

@@ -116,6 +116,8 @@
   </style>
 </head>
 <body>
+  <audio id="beep-audio" src="audio/beep.mp3" preload="auto"></audio>
+  <audio id="error-audio" src="audio/error.mp3" preload="auto"></audio>
   <header class="topbar">
     <div class="menu-icon" aria-hidden="true"><span></span><span></span><span></span></div>
     <div class="brand">SOSDOCS - GUARDA, GESTÃO E<br>TECNOLOGIA</div>
@@ -199,6 +201,27 @@
     const cameraScreen = document.getElementById('camera-screen');
     const cameraVideo = document.getElementById('camera-video');
     const cameraMessage = document.getElementById('camera-message');
+
+    const beepAudio = document.getElementById('beep-audio');
+    const errorAudio = document.getElementById('error-audio');
+
+    function playSound(audio) {
+      if (!audio) return;
+      audio.pause();
+      audio.currentTime = 0;
+      const playback = audio.play();
+      if (playback && typeof playback.catch === 'function') {
+        playback.catch(error => console.warn('Não foi possível reproduzir o áudio:', error));
+      }
+    }
+
+    function playBeep() {
+      playSound(beepAudio);
+    }
+
+    function playError() {
+      playSound(errorAudio);
+    }
     let cameraStream = null;
     let zxingReader = null;
     let scanControls = null;
@@ -273,7 +296,10 @@
         : Infinity;
       // Scanners keyboard-wedge enviam os caracteres em sequência rápida.
       if (value.length >= 3 && (intervals.length === 0 || averageInterval <= 100)) {
+        playBeep();
         showUsbAlert(value);
+      } else if (value) {
+        playError();
       }
     }
 
@@ -355,6 +381,7 @@
     }
 
     document.getElementById('usb-reader-button').addEventListener('click', () => {
+      playBeep();
       resetUsbScanBuffer();
       usbReaderMode = true;
       const button = document.getElementById('usb-reader-button');
@@ -415,6 +442,7 @@
       const decoded = String(value || '').trim();
       if (!decoded) return;
       scanLocked = true;
+      playBeep();
       freezeCameraFrame();
       if (scanControls && scanControls.stop) scanControls.stop();
       scanControls = null;
@@ -475,6 +503,7 @@
         cameraMessage.textContent = 'Aponte a câmera para o código de barras ou QR Code';
         startTextRecognition();
       } catch (error) {
+        playError();
         cameraMessage.textContent = error.message || 'Não foi possível iniciar a leitura do código 2D.';
       }
     }
@@ -566,6 +595,7 @@
           await startBarcodeReader();
         }
       } catch (error) {
+        playError();
         cameraMessage.textContent = error.name === 'NotAllowedError'
           ? 'Permita o acesso à câmera nas configurações do navegador.'
           : (error.message || 'Não foi possível iniciar a câmera.');
@@ -625,12 +655,14 @@
     }
 
     document.getElementById('send-button').addEventListener('click', () => {
+      playBeep();
       window.alert('Envio concluido com sucesso. Status da etapa documental atualizado para validar');
       // Depois da confirmação do alerta, deixa o FotoDoc pronto para uma nova caixa.
       resetPhotoDocWorkflow();
     });
 
     document.getElementById('scan-button').addEventListener('click', () => {
+      playBeep();
       if (workflowStage === 'photo') openCamera(true);
       else openCamera(false);
     });
@@ -644,8 +676,14 @@
       addDocumentPhoto(photoDataUrl);
       showPhotoChoice();
     });
-    document.getElementById('continue-photos').addEventListener('click', continueDocumentPhotos);
-    document.getElementById('finish-document').addEventListener('click', finishDocumentPhotos);
+    document.getElementById('continue-photos').addEventListener('click', () => {
+      playBeep();
+      continueDocumentPhotos();
+    });
+    document.getElementById('finish-document').addEventListener('click', () => {
+      playBeep();
+      finishDocumentPhotos();
+    });
     document.getElementById('camera-close').addEventListener('click', closeCamera);
     document.getElementById('camera-close-top').addEventListener('click', closeCamera);
     document.getElementById('camera-flash').addEventListener('click', async () => {
@@ -653,6 +691,7 @@
       if (!track) return;
       const capabilities = track.getCapabilities ? track.getCapabilities() : {};
       if (!capabilities.torch) {
+        playError();
         cameraMessage.textContent = 'Iluminação auxiliar não disponível neste dispositivo.';
         return;
       }
@@ -661,10 +700,12 @@
         await track.applyConstraints({ advanced: [{ torch: enabled }] });
         cameraMessage.textContent = enabled ? 'Iluminação ativada' : 'Iluminação desativada';
       } catch (_) {
+        playError();
         cameraMessage.textContent = 'Não foi possível alternar a iluminação.';
       }
     });
     document.getElementById('open-fotodoc').addEventListener('click', () => {
+      playBeep();
       home.classList.remove('active');
       fotodoc.classList.add('active');
       scannedBoxCode = '';
